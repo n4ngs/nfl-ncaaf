@@ -44,7 +44,13 @@ function create({ dir, fetchBuffer, fetchJSON, now = Date.now, log = () => {}, n
       state = E.build(h, MODEL.config); hist = h; leadCache.clear(); moveCache.clear(); featCache.clear();
       builtAt = new Date(now()).toISOString(); lastError = null;
       // A slow or failed scoreboard call must not throw away a good history build: keep the previous schedule.
-      try { const up = await data.upcoming(season); upcoming = new Map(up.map(r => [String(r.gid), r])); }
+      try {
+        // The default scoreboard is only the current week, so bowls and playoff games (postseason weeks) were "not in the
+        // model schedule" and their Model column stayed empty. Add each postseason week; one failing week keeps the rest.
+        const up = await data.upcoming(season);
+        for (let w = 1; w <= 5; w++) { try { up.push(...await data.upcoming(season, { week: w, seasonType: 3 })); } catch {} }
+        upcoming = new Map(up.map(r => [String(r.gid), r]));
+      }
       catch (e) { lastError = 'upcoming: ' + String(e.message || e).slice(0, 120); }
       // This season's completed games keep a Model column. Each uses the walk's features for that game (team state
       // strictly before its day, projected QB = the last game's starter), the same open-safe inputs a pregame read uses.
