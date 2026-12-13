@@ -20,11 +20,12 @@ function gameState(g){return g.final?'Final':g.state==='in'?(g.intermission?'Int
    The NHL model predicts who wins (pHome), shown as a no-vig fair moneyline. It has no goal-margin or totals stage,
    so the puck line and the total show a dash, with the reason in the tooltip. Pregame only. Estimates, not picks. */
 const MODEL_TIP={ml:"The model's fair moneyline: its win chance for each side (team, goalie and lineup fundamentals) with no vig. An estimate, not a pick.",s:'No model number: the NHL model predicts who wins, not by how many goals, so it has no fair puck line.',t:'No model number: the NHL model has no totals stage.'};
-// Before puck drop and on finished games (the pregame number); hidden while a game is in play.
-function modelHome(g){const v=g.vas;return (g.state==='pre'&&!g.final||g.final)&&v&&v.status==='OK'&&v.pHome>0&&v.pHome<1?v.pHome:null;}
+// The pregame number: before puck drop, in play (shown dimmed and labelled) and on finished games.
+function modelHome(g){const v=g.vas;return v&&v.status==='OK'&&v.pHome>0&&v.pHome<1?v.pHome:null;}
+const modelLive=g=>g.state==='in'&&!g.final;
 function fairAm(p){if(!(p>0&&p<1))return null;if(window.BoardFair)return BoardFair.american(p);const v=p>=.5?-100*p/(1-p):100*(1-p)/p;return Math.abs(v)>2500?null:Math.round(v);}
 const signed=v=>v==null?'—':v>0?'+'+v:'−'+Math.abs(v);
-function modelFoot(g){const p=modelHome(g);if(p==null||NH.market!=='ml')return '';const fav=p>=.5?'home':'away',v=fairAm(fav==='home'?p:1-p);return v==null?'':'<span class="mdl-b" title="'+esc(MODEL_TIP.ml)+'"><i>Model</i><b>'+esc(g[fav].abbr+' '+signed(v))+'</b></span>';}
+function modelFoot(g){const p=modelHome(g);if(p==null||NH.market!=='ml')return '';const fav=p>=.5?'home':'away',v=fairAm(fav==='home'?p:1-p);return v==null?'':'<span class="mdl-b" title="'+esc(MODEL_TIP.ml)+'"><i>Model'+(modelLive(g)?' (pregame)':'')+'</i><b>'+esc(g[fav].abbr+' '+signed(v))+'</b></span>';}
 // My books (design/mybooks.js): the books this user starred; nothing is highlighted until they pick some.
 const isMyBook=k=>!!(window.MyBooks&&MyBooks.has(k)),myBkCls=k=>isMyBook(k)?' my-bk':'',myBkStar=k=>isMyBook(k)?'<span class="my-bk-star" aria-hidden="true">★</span>':'';
 function myBooksPanel(){const el=$('nh-mybooks');if(!el||!window.MyBooks)return;const html=MyBooks.pickerHTML(NH.books.filter(b=>b.key!=='cons'&&b.key!=='open'));if(el.dataset.html!==html){el.innerHTML=html;el.dataset.html=html;}const n=MyBooks.size(),lbl=$('nh-mybooks-n');if(lbl)lbl.textContent=n?String(n):'';}
@@ -77,9 +78,9 @@ function statusHTML(g){return g.state==='in'?'<b class="nb-live"><i class="dot">
 function tableHTML(games,books){const m=NH.market,[s1,s2]=SIDES(m);
  const head='<thead><tr><th class="l stk">Matchup</th><th class="mdl-th" title="'+esc(MODEL_TIP[m])+'">Model</th><th title="The median fresh price across the books">Market</th><th>Best</th>'+books.map(b=>'<th data-bk="'+esc(b)+'" data-bk-move tabindex="0"'+(isMyBook(b)?' class="my-bk"':'')+' title="'+esc(bookName(b)+(isMyBook(b)?' · one of my books':'')+' · drag, or Alt+Arrow, to move this column')+'">'+myBkStar(b)+esc(bookName(b))+'</th>').join('')+'<th>Replays</th></tr></thead>';
  const rows=games.map(g=>{const b1=bestOf(g,m,s1),b2=bestOf(g,m,s2),clips=(g.goals||[]).filter(x=>x.clip).length,p=modelHome(g);
-  const tip=p==null?(g.state!=='pre'&&!g.final?'The model is hidden while a game is in play.':(g.vas&&g.vas.reason)||'No model read for this game yet.'):MODEL_TIP[m];
+  const tip=p==null?(g.vas&&g.vas.reason)||'No model read for this game yet.':(modelLive(g)&&m==='ml'?"The model's pregame number. The game is in play. ":'')+MODEL_TIP[m];
   return '<tr data-game-row="'+esc(g.id)+'"><td class="l stk"><button type="button" class="nb-mu" data-game="'+esc(g.id)+'" aria-label="'+esc(g.away.name+' at '+g.home.name+': game room')+'"><span class="nb-st">'+statusHTML(g)+(g.preseason?'<small>Preseason</small>':'')+'</span><span class="nb-tms">'+teamLine(g,'away')+teamLine(g,'home')+'</span></button></td>'
-   +'<td class="mdl-td" title="'+esc(tip)+'"><div class="st2"><span class="px num mdl">'+modelSide(g,s1)+'</span><span class="px num mdl">'+modelSide(g,s2)+'</span></div></td>'
+   +'<td class="mdl-td" title="'+esc(tip)+'"><div class="st2"><span class="px num mdl'+(modelLive(g)?' mdl-pre':'')+'">'+modelSide(g,s1)+'</span><span class="px num mdl'+(modelLive(g)?' mdl-pre':'')+'">'+modelSide(g,s2)+'</span></div></td>'
    +'<td><div class="st2">'+marketCell(g,m,s1)+marketCell(g,m,s2)+'</div></td>'
    +'<td><div class="st2">'+(b1?cell(g,b1.book,m,s1,b1,bookName(b1.book)):'<span class="px na">—</span>')+(b2?cell(g,b2.book,m,s2,b2,bookName(b2.book)):'<span class="px na">—</span>')+'</div></td>'
    +books.map(b=>'<td'+(isMyBook(b)?' class="my-bk"':'')+'><div class="st2">'+cell(g,b,m,s1,b1)+cell(g,b,m,s2,b2)+'</div></td>').join('')

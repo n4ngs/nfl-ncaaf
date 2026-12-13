@@ -337,14 +337,15 @@ test('NHL board: in play, a quote past the budget is never a ticket or a best pr
   assert.ok(branch.includes("—<small>'+(q.market_status!=='active'?'Paused':'Delayed')"), 'older than 90 s: only why it is missing');
 });
 
-test('NHL Model column: before puck drop and on finished games, never in play', () => {
+test('NHL Model column: kept before puck drop, in play (dimmed pregame number) and on finished games', () => {
   const src = fs.readFileSync(path.join(__dirname, '../nhl/public/app.js'), 'utf8');
   const line = src.match(/^function modelHome\b.*$/m)[0];
   const c = {}; vm.createContext(c); vm.runInContext(line + '\nglobalThis.modelHome = modelHome;', c);
   const vas = { status: 'OK', pHome: 0.58 };
   assert.equal(c.modelHome({ state: 'pre', final: false, vas }), 0.58);
   assert.equal(c.modelHome({ state: 'post', final: true, vas }), 0.58);
-  assert.equal(c.modelHome({ state: 'in', final: false, vas }), null);
+  assert.equal(c.modelHome({ state: 'in', final: false, vas }), 0.58);
+  assert.equal(c.modelHome({ state: 'in', final: false, vas: { status: 'OFF' } }), null);
 });
 
 test('NCAAF Model column: finished games keep the pregame fair line; in play shows nothing', () => {
